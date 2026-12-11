@@ -1,0 +1,29 @@
+[project]
+name = "l332qt"
+version = "0.1.0"
+description = "Simulated recalibration scheduler for a surface-code patch: error attribution from syndromes, selective and full recalibration"
+requires-python = ">=3.12"
+dependencies = [
+    "stim>=1.15",
+    "pymatching>=2.2",
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "matplotlib>=3.9",
+    "loguru>=0.7",
+    "pyyaml>=6.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not slow'"
+markers = ["slow: a tiny end-to-end scan (about a minute; run with -m slow)"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/l332qt"]

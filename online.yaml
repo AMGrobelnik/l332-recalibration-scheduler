@@ -1,0 +1,66 @@
+# Chip c at distance d is sampled from default_rng([c, d]); the drift trace of (c, d, rate_scale) is
+# generate_trace(chip, c, drift_seed, params) from drift.yaml, replayed by every condition.
+
+distances: [7]  # code distance d (rounds = d)
+chips: [0, 1, 2]  # evaluation chips (calibration chips are 900 to 902)
+k_fracs: [0.05, 0.1, 0.2]  # retuned fraction of the N qubits (k = max(1, round(frac * N)))
+rate_scales: [0.2, 1.0, 3.0, 10.0]  # drift.rate_scale levels
+hours: 24  # horizon of the drift trace
+schedule: stream  # the day-long loop of l332qt.stream
+
+# Pause-cost model (the pause_min column). The Snake paper (arXiv 2308.02321) quotes about 1 h of
+# re-calibration for 68 qubits; tune_min_per_qubit is that figure divided by 68. The benchmark
+# time per qubit is an assumption. Scaling linearly with the number of qubits is an assumption,
+# not a measurement.
+meas_min_per_qubit: 0.124  # device pause to benchmark one qubit
+tune_min_per_qubit: 0.88  # device pause to re-tune one qubit
+drift_seed: 0  # same drift realisation for every condition of a chip
+drift_profiles: [all]  # profiles of drift.yaml to run; all = the original model
+
+shots: {3: 200000, 5: 100000, 7: 50000}  # per memory basis (X and Z) for each LER measurement
+attr_shots: {3: 200000, 5: 100000, 7: 50000}  # per basis for one attribution (`stream.cal_state`)
+
+detect_method: pairs  # syndrome estimator of l332qt.detect: filter, rates or pairs
+
+snake:
+  scope: 2  # Klimov's default scope (5D blocks)
+  hop_factor: 0.5
+  radius: 30
+  max_sweeps: 40  # initial tuning
+  retune_max_sweeps: 10  # every retune
+
+stream:  # schedule stream (l332qt.stream): one step every step_min minutes, every step measured
+  step_min: 15  # time step of the drift and of the loop, minutes
+  periods_min: [180, 360, 720, 1440]  # periodic arms: one run per period (swept, best taken at equal downtime)
+  thresholds: [0.02, 0.05, 0.1, 0.2]  # triggered arms: one run per alarm threshold (relative excess logical risk)
+  cooldown_min: 60  # no new alarm this long after a pause ends
+  window_steps: 1  # in-service steps of syndromes pooled per alarm (1 = this step's batch only)
+  reference: arm  # with faults: a fault-free twin of every job (arm), of arm 0 only (zero), or none (off)
+  # S-vor, the value-of-repair trigger (l332qt.stream). Value of retuning
+  # qubit q = its syndrome damage, less vor_z noise units, held for vor_horizon_min; cost = its
+  # pause times vor_pause_weight times the estimated logical failure rate now.
+  vor_horizon_min: 240  # how long a fault left alone is assumed to last: until the next routine
+  # recalibration, which Willow runs about every 3.75 h
+  vor_pause_weight: 1.0  # a paused minute costs one minute of service at the current rate: the
+  # accounting of the downtime-charged LER (to first order)
+  vor_z: 3.0  # noise units taken off the damage: calm per-qubit damage at d=3, 200k shots,
+  vor_noise_steps: 36  # steps of damage history for the noise (6 h at 10-min steps)
+  vor_noise_min: 6  # differences needed before the first decision
+  vor_ref_steps: 6  # calm batches pooled into the reference after each accepted retune
+  vor_k_max: null  # cap on qubits a reaction (null: none; the value test and the bucket decide)
+  # -loc arms: local syndrome accept test on a fresh post-retune batch
+  loc_z: 2.0  # keep the retune if the local detection rate fell by more than this many standard
+  # errors (one-sided 2.3% chance to keep a retune that changed nothing)
+  cycle_us: 1.1  # QEC round time (Willow), for the device time of the post-retune window
+  decoder: informed  # weights of the matching decoder: informed (the chip's true current noise at
+  # every step, drift and faults included: the upper bound of a decoder re-weighted to the noise)
+  # or stale (the gate errors of each gate's last calibration or retune: no drift-aware decoding).
+  # The arms 0-stale, S-vor1-stale and H-stale are 0, S-vor1 and H with decoder stale
+  decoder_refresh_on_benchmark: true  # stale decoder of an arm that benchmarks every gate (H, F, RS
+  # families): after each benchmark the decoder takes the measured error of all gates (the true
+  # current error: the benchmark is noiseless in the model), not only of the retuned gates; false
+  # reproduces the first dec-arm runs. Arms that do not benchmark (0, S-vor1) ignore it
+faults: null  # fault scenario of faults.yaml for schedule stream (CLI --faults), null = none
+fault_rate_scale: 1.0  # multiplier on the scenario's random fault rates
+
+scales: calibration  # error scales from common.calibrate (results/calibration.json), or a dict sq/cz/idle

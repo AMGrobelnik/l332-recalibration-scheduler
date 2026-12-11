@@ -1,0 +1,27 @@
+# Chip model, Snake and the error-scale calibration shared by every run.
+# Every seed below is fixed; chip c at distance d is sampled from default_rng([c, d]).
+
+targets:  # Willow SI Table S4 (72-qubit device): mean errors the tuned chips are scaled to
+  sq: 6.2e-4  # single-qubit gates
+  cz: 3.55e-3  # CZ 2.8e-3 + stray interaction 5.5e-4 + leakage 2.0e-4 (counted as Pauli error)
+  idle: 9.0e-3  # data qubit idle during measurement and reset
+calibration:
+  chips: [900, 901, 902]  # disjoint from the evaluation chips
+  distance: 5
+  iterations: 3
+
+snake:
+  scope: 2  # Klimov's default scope (5D blocks)
+  hop_factor: 0.5  # basin-hopping steps per block visit = ceil(hop_factor * block dimension)
+  radius: 30  # perturbation radius in grid steps (150 MHz)
+  max_sweeps: 40  # cap on convergence sweeps
+
+
+shots:  # per memory basis (X and Z) per configuration
+  3: 2000000
+  5: 1000000
+  7: 400000
+attr_shots:  # per basis for one attribution
+  3: 1000000
+  5: 400000
+  7: 200000

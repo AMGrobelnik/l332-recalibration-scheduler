@@ -1,0 +1,121 @@
+# Fault injection (l332qt.faults): device events at known times on top of the drift profile.
+# A scenario lists events (time, kind, targets, magnitude) and/or random rates (per target per
+# day, Poisson in time); the online loop (schedule stream) applies it to every arm of a chip.
+seed: 0  # fault stream of chip c at distance d: default_rng([seed, c, d, 7401])
+
+kinds:  # default magnitude of each kind; an event may override any key
+  tls_defect:  # a TLS lands on one qubit's idle frequency (the shared initial tuning)
+    detuning_mhz: 0.0  # "TLS fluctuating into gates" makes outliers
+    t1_us: [3.0, 20.0]  # TLS T1 at resonance, uniform; as device.sample_chip (ASSUMED)
+    width_mhz: [2.0, 8.0]  # TLS half-width, uniform; as device.sample_chip (ASSUMED)
+    targets: random 1
+    # t1_factor (optional) instead sets the TLS so the qubit's T1 there falls by that factor:
+    # T1 "can vary by up to an order of magnitude ... abruptly on 15-minute timescales"
+  freq_jump:  # one qubit's true frequency steps away from its commanded value; reset by recalibration
+    jump_mhz: 10.0  # 10 MHz as Kelly's injected drift; up to ~60 MHz jumps
+    sign: 1.0  # direction of the jump (+1 up, -1 down; ASSUMED)
+    ramp_min: 0  # 0: a step (ASSUMED)
+    targets: random 1
+  coupler_miscal:  # CZ conditional-phase error on a few couplers; reset by recalibration
+    # error_factor (optional) instead multiplies the coupler's CZ error at the initial tuning
+    phase_rad: 0.2  # 0.75 sin^2(phi/2) = 7.5e-3 CZ error (ASSUMED; gate error growth not stated)
+    ramp_min: 0  # 0: a step; else a linear ramp to phase_rad over this many minutes (ASSUMED)
+    targets: random 2
+  profile_change:  # the drift profile switches to `to` at the event time
+    to: control_miscal  # a profile of drift.yaml; its new mechanisms start, the others freeze
+    rate: 1.0  # rate multiplier on the mechanisms that start, relative to rate_scale (ASSUMED; drift.yaml sources each rate)
+  t1_dip:  # chip-wide T1 drop with exponential recovery
+    factor: 0.5  # T1 multiplier at the bottom; T1 "can vary by more than a factor 2" (chip-wide ASSUMED)
+    recover_hours: 2.0  # e-folding time of the recovery (ASSUMED; fridge drift rate not stated)
+  burst_train:  # a train of radiation bursts over a window
+    per_hour: 3600.0
+    duration_min: 30  # length of the train (ASSUMED)
+    footprint_qubits: 30  # ~30-qubit neighbourhoods
+
+scenarios:
+  none: {}
+  smoke:  # one defect at hour 6, one miscalibration of two couplers at hour 14
+    events:
+      - {kind: tls_defect, hour: 6}
+      - {kind: coupler_miscal, hour: 14}
+  defect: {events: [{kind: tls_defect, hour: 6}]}
+  miscal: {events: [{kind: coupler_miscal, hour: 6}]}
+  miscal_ramp: {events: [{kind: coupler_miscal, hour: 6, ramp_min: 120}]}
+  profile_change: {events: [{kind: profile_change, hour: 6, to: mixed_realistic}]}
+  t1_dip: {events: [{kind: t1_dip, hour: 6}]}
+  burst_train: {events: [{kind: burst_train, hour: 6}]}
+  snake_rate:  # Snake's outlier rate, ~0.01 per gate per 24 h, split over kinds
+    random:
+      tls_defect: {per_qubit_per_day: 0.01}
+      coupler_miscal: {per_coupler_per_day: 0.01}
+  arrivals:  # the rate of snake_rate (scale it with fault_rate_scale), each size drawn from a choice
+    # each qubit carries two gates (1Q and idle) and each coupler one CZ: 0.01 per gate per day
+    random:
+      tls_defect: {per_qubit_per_day: 0.01, t1_factor: {choice: [0.333, 0.1]}}  # T1 / 3 or / 10
+      freq_jump: {per_qubit_per_day: 0.01, jump_mhz: {choice: [10.0, 60.0]}, sign: {choice: [-1.0, 1.0]}}
+      coupler_miscal: {per_coupler_per_day: 0.01, error_factor: {choice: [2.0, 5.0]}, ramp_min: 60}  # 2x, 5x over 1 h (ASSUMED)
+  # ARTIFICIAL (not sourced): the sourced rate is Snake's 0.01 per gate per day and the sources do
+  # not give the size mix. `arrivals_strong` is `arrivals` with every event at its strong size
+  # (T1 / 10, 60 MHz, CZ error x5), same kinds and rates: a harsh-fault stress test.
+  arrivals_strong:
+    random:
+      tls_defect: {per_qubit_per_day: 0.01, t1_factor: 0.1}
+      freq_jump: {per_qubit_per_day: 0.01, jump_mhz: 60.0, sign: {choice: [-1.0, 1.0]}}
+      coupler_miscal: {per_coupler_per_day: 0.01, error_factor: 5.0, ramp_min: 60}
+  # ARTIFICIAL (not sourced; same reason): `arrivals` with the weak events removed, so only the
+  # strong half of each kind remains (half the rate, strong sizes).
+  arrivals_strongonly:
+    random:
+      tls_defect: {per_qubit_per_day: 0.005, t1_factor: 0.1}
+      freq_jump: {per_qubit_per_day: 0.005, jump_mhz: 60.0, sign: {choice: [-1.0, 1.0]}}
+      coupler_miscal: {per_coupler_per_day: 0.005, error_factor: 5.0, ramp_min: 60}
+  ibm_taqe:  # `arrivals` with its magnitudes and the rates counted in IBM data (fitted to the published calibration snapshots, Zenodo 4898393)
+    random:
+      # fit: T1 ratio <= 1/3 to the previous daily sample, 6 in 2181 qubit-days (0.28x Snake)
+      tls_defect: {per_qubit_per_day: 0.002751, t1_factor: {choice: [0.333, 0.1]}}
+      # fit: no frequency step >= 10 MHz in 2181 qubit-days (fixed-frequency qubits)
+      freq_jump: {per_qubit_per_day: 0.0, jump_mhz: {choice: [10.0, 60.0]}, sign: {choice: [-1.0, 1.0]}}
+      # fit: CX error ratio >= 2 to the previous sample, 52 in 2352 coupler-days (2.2x Snake);
+      # IBM CX errors are post-calibration values: a count of degradations, not a walk
+      coupler_miscal: {per_coupler_per_day: 0.022104, error_factor: {choice: [2.0, 5.0]}, ramp_min: 60}  # magnitudes as arrivals (ASSUMED)
+  # Excursions are TLS defects that end by themselves. A TLS defect on the qubit's idle frequency as `tls_defect`, present
+  # for `duration_hours` from its onset and then gone without any repair; a retune that moves the
+  # qubit off it ends it early for that qubit.
+  #   duration_hours [2.0, 12.5]: "the dwell time at a particular value is typically between 2 and
+  #     12.5 hours", 1901.04417 p. 3; uniform in between ASSUMED;
+  #   t1_factor 0.5: "T1 can vary by more than a factor 2", 1901.04417 p. 2; 0.1: the existing
+  #     Klimov bound (arrivals above); the half-and-half mix ASSUMED;
+  #   dephasing_follows_t1: "correlated increases in qubit relaxation and dephasing rates",
+  #     2610.34485 p. 1 and p. 3, size not stated: ASSUMED the flux-noise dephasing (kphi) rises by
+  #     the same factor as the relaxation rate, 1 / t1_factor, for the excursion, and ends for
+  #     that qubit when it is recalibrated after the onset;
+  #   per_qubit_per_day: "not stated" in all three papers: ASSUMED, three variants
+  #     from the evidence rows. low 0.002751: the IBM count of T1 drops by 3x or more (6 in 2181
+  #     qubit-days, ibm_taqe above); middle 0.03: Snake's 0.01 per gate per day (arXiv 2308.02321
+  #     SI VIII.B) at 3x, the rate of the 3x arrivals regimes, so they compare; high 0.3: ten
+  #     times the middle, still below 0.86 per day (conv.: Burnett's slowest switching rate, 20 uHz
+  #     x 86400 s = 1.73 switches a day, two switches per excursion, 1901.04417 p. 3), which is
+  #     one fluctuating qubit picked for study, not a chip average.
+  excursion_low:
+    random:
+      tls_defect: {per_qubit_per_day: 0.002751, t1_factor: {choice: [0.5, 0.1]},
+                   duration_hours: [2.0, 12.5], dephasing_follows_t1: true}
+  excursion_mid:
+    random:
+      tls_defect: {per_qubit_per_day: 0.03, t1_factor: {choice: [0.5, 0.1]},
+                   duration_hours: [2.0, 12.5], dephasing_follows_t1: true}
+  excursion_high:
+    random:
+      tls_defect: {per_qubit_per_day: 0.3, t1_factor: {choice: [0.5, 0.1]},
+                   duration_hours: [2.0, 12.5], dephasing_follows_t1: true}
+  # Dwell variant. Every rate and magnitude as `ibm_taqe` (rates MEASURED in IBM data, magnitudes as
+  # there); only the TLS defect gets a dwell, `duration_hours` [2.0, 12.5] (SOURCED,
+  # 1901.04417 p. 3; uniform in between ASSUMED), so it ends without any repair. Coupler
+  # degradations keep until a recalibration: no dwell source for them (ASSUMED persistent, as
+  # `ibm_taqe`). No `dephasing_follows_t1` (ASSUMED in the excursion scenarios, not in ibm_taqe).
+  ibm_taqe_dwell:
+    random:
+      tls_defect: {per_qubit_per_day: 0.002751, t1_factor: {choice: [0.333, 0.1]},
+                   duration_hours: [2.0, 12.5]}
+      freq_jump: {per_qubit_per_day: 0.0, jump_mhz: {choice: [10.0, 60.0]}, sign: {choice: [-1.0, 1.0]}}
+      coupler_miscal: {per_coupler_per_day: 0.022104, error_factor: {choice: [2.0, 5.0]}, ramp_min: 60}

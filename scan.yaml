@@ -1,0 +1,1561 @@
+# The report's grids. Families: joint2 (tuning chips 900-909) and joint2h (held-out chips
+# 10-29) run LogiCAL, Snake and daily full recalibration; fullonly/fullonlyh LogiCAL without
+# selective repair; sotat2/sotaf3 the ReloQate- and CaliQEC-style baselines; randb LogiCAL
+# with random qubits. Each family has one child per environment (ibm, ibm3x,
+# excursion-high, growth-fast-narrow). Run one with `python -m l332qt.scan <grid>`.
+calibration:
+  chips: [900, 901, 902]
+  false_alarms_per_day: 1.0
+grids:
+  joint2-base:
+    base:
+      hours: 24
+      rate_scales: [1.0]
+      k_abs: [2]
+      chips: [900, 901, 902, 903, 904, 905, 906, 907, 908, 909]
+      stream:
+        step_min: 15
+        periods_min: [720]
+        phase: random
+        reference: 'off'
+        cooldown_pass: disjoint
+        accept_seed: independent
+        init_seeds: 8
+        init_attr_mult: 4
+        boundary_every_min: 240
+        idle_every_min: 60
+        idle_len_min: 15
+        iso_mult_data: 2.4
+        iso_mult_anc: 1.35
+    axes:
+      distances: [7]
+      meas_min_per_qubit: [0.124]
+      init: [plain_ms]
+      reaction_overhead_min: [5]
+      periods_min:
+      - [120]
+      - [240]
+      - [360]
+      - [480]
+      - [720]
+      - [960]
+      - [1440]
+      vor_pause_weight: [1.0]
+      level_idle: [true]
+      level_busy: [true, false]
+      iso_cost_weight: [1.0]
+      iso_rota_min: [null]
+      vor_z: [3.0]
+      vor_noise_steps: [36]
+      vor_ref_steps: [6]
+      accept_check: ['on', 'off']
+    arms: [S-vor1-2L, H-rise-thr, H-thr, F]
+    cells:
+      arrivals: {}
+  joint2-ibm:
+    extends: joint2-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [1.0]
+      budget: [1.0]
+      full_bar: [0.025, 0.05, 0.1, 0.2, 0.4, null]
+      cooldown_min: [0, 60, 180, 240, 360]
+      vor_horizon_min: [60, 120, 240, 480, 720]
+    variants:
+    - budget: 1.0
+      periods_min: [720]
+      level_busy: false
+      accept_check: 'off'
+      arms: [S-vor1-2L]
+    - budget: 1.0
+      periods_min: [1440]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [360]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [120]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: 1.0
+      periods_min: [960]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    heal_thresholds:
+      H-thr: [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.25, 2.75, 3.25]
+      H-rise-thr: [0.025, 0.05, 0.075, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7]
+  joint2-ibm3x:
+    extends: joint2-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [3.0]
+      budget: [1.0]
+      full_bar: [0.025, 0.05, 0.1, 0.2, 0.4, null]
+      cooldown_min: [0, 60, 180, 240, 360]
+      vor_horizon_min: [60, 120, 240, 480, 720]
+    variants:
+    - budget: 1.0
+      periods_min: [720]
+      level_busy: false
+      accept_check: 'off'
+      arms: [S-vor1-2L]
+    - budget: 1.0
+      periods_min: [1440]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [360]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [120]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: 1.0
+      periods_min: [960]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    heal_thresholds:
+      H-thr: [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.25]
+      H-rise-thr: [0.025, 0.05, 0.075, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7]
+  joint2-excursion-high:
+    extends: joint2-base
+    base: {faults: excursion_high}
+    axes:
+      drift_profiles:
+      - [sourced_slow]
+      fault_rate_scale: [1.0]
+      budget: [1.0, null]
+      full_bar: [0.1, 0.2, 0.4, null]
+      cooldown_min: [0, 60, 180, 240, 360]
+      vor_horizon_min: [60, 120, 240, 480, 720]
+    variants:
+    - budget: 1.0
+      periods_min: [720]
+      level_busy: false
+      accept_check: 'off'
+      arms: [S-vor1-2L]
+    - budget: 1.0
+      periods_min: [1440]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [360]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [120]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: 1.0
+      periods_min: [960]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: null
+      periods_min: [120]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: null
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: null
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: null
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: null
+      periods_min: [960]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    heal_thresholds:
+      H-thr: [0.125, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0]
+      H-rise-thr: [0.00625, 0.0125, 0.025, 0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7]
+  joint2-growth-fast-narrow:
+    extends: joint2-base
+    base: {faults: none}
+    axes:
+      drift_profiles:
+      - [growth_fast_narrow]
+      fault_rate_scale: [0.0]
+      budget: [1.0, null]
+      full_bar: [0.025, 0.05, 0.1, 0.2, 0.4, null]
+      cooldown_min: [0, 60, 180]
+      vor_horizon_min: [30, 60, 120, 240, 480]
+    variants:
+    - budget: 1.0
+      periods_min: [720]
+      level_busy: false
+      accept_check: 'off'
+      arms: [S-vor1-2L]
+    - budget: 1.0
+      periods_min: [1440]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [360]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [120]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: 1.0
+      periods_min: [960]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: null
+      periods_min: [120]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: null
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: null
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: null
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: null
+      periods_min: [960]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    heal_thresholds:
+      H-thr: [0.125, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
+      H-rise-thr: [0.00625, 0.0125, 0.025, 0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7]
+  joint2h-base:
+    base:
+      hours: 24
+      rate_scales: [1.0]
+      k_abs: [2]
+      chips: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+      stream:
+        step_min: 15
+        periods_min: [720]
+        phase: random
+        reference: 'off'
+        cooldown_pass: disjoint
+        accept_seed: independent
+        init_seeds: 8
+        init_attr_mult: 4
+        boundary_every_min: 240
+        idle_every_min: 60
+        idle_len_min: 15
+        iso_mult_data: 2.4
+        iso_mult_anc: 1.35
+    axes:
+      distances: [7]
+      meas_min_per_qubit: [0.124]
+      init: [plain_ms]
+      reaction_overhead_min: [5]
+      periods_min:
+      - [120]
+      - [240]
+      - [360]
+      - [480]
+      - [720]
+      - [960]
+      - [1440]
+      vor_pause_weight: [1.0]
+      level_idle: [true]
+      level_busy: [true, false]
+      iso_cost_weight: [1.0]
+      iso_rota_min: [null]
+      vor_z: [3.0]
+      vor_noise_steps: [36]
+      vor_ref_steps: [6]
+      accept_check: ['on', 'off']
+    arms: [S-vor1-2L, H-rise-thr, H-thr, F, '0']
+    cells:
+      arrivals: {}
+  joint2h-ibm:
+    extends: joint2h-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [1.0]
+      budget: [1.0]
+      full_bar: [0.025, 0.05, 0.1, 0.2, 0.4, null]
+      cooldown_min: [0, 60, 180, 240, 360]
+      vor_horizon_min: [60, 120, 240, 480, 720]
+    variants:
+    - budget: 1.0
+      arms: ['0']
+    - budget: 1.0
+      periods_min: [720]
+      level_busy: false
+      accept_check: 'off'
+      arms: [S-vor1-2L]
+    - budget: 1.0
+      periods_min: [1440]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [360]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [120]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: 1.0
+      periods_min: [960]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    heal_thresholds:
+      H-thr: [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.25, 2.75, 3.25]
+      H-rise-thr: [0.025, 0.05, 0.075, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7]
+  joint2h-ibm3x:
+    extends: joint2h-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [3.0]
+      budget: [1.0]
+      full_bar: [0.025, 0.05, 0.1, 0.2, 0.4, null]
+      cooldown_min: [0, 60, 180, 240, 360]
+      vor_horizon_min: [60, 120, 240, 480, 720]
+    variants:
+    - budget: 1.0
+      arms: ['0']
+    - budget: 1.0
+      periods_min: [720]
+      level_busy: false
+      accept_check: 'off'
+      arms: [S-vor1-2L]
+    - budget: 1.0
+      periods_min: [1440]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [360]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [120]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: 1.0
+      periods_min: [960]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    heal_thresholds:
+      H-thr: [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.25]
+      H-rise-thr: [0.025, 0.05, 0.075, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7]
+  joint2h-excursion-high:
+    extends: joint2h-base
+    base: {faults: excursion_high}
+    axes:
+      drift_profiles:
+      - [sourced_slow]
+      fault_rate_scale: [1.0]
+      budget: [1.0, null]
+      full_bar: [0.1, 0.2, 0.4, null]
+      cooldown_min: [0, 60, 180, 240, 360]
+      vor_horizon_min: [60, 120, 240, 480, 720]
+    variants:
+    - budget: 1.0
+      arms: ['0']
+    - budget: 1.0
+      periods_min: [720]
+      level_busy: false
+      accept_check: 'off'
+      arms: [S-vor1-2L]
+    - budget: 1.0
+      periods_min: [1440]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [360]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [120]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: 1.0
+      periods_min: [960]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: null
+      periods_min: [120]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: null
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: null
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: null
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: null
+      periods_min: [960]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    heal_thresholds:
+      H-thr: [0.125, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0]
+      H-rise-thr: [0.00625, 0.0125, 0.025, 0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7]
+  joint2h-growth-fast-narrow:
+    extends: joint2h-base
+    base: {faults: none}
+    axes:
+      drift_profiles:
+      - [growth_fast_narrow]
+      fault_rate_scale: [0.0]
+      budget: [1.0, null]
+      full_bar: [0.025, 0.05, 0.1, 0.2, 0.4, null]
+      cooldown_min: [0, 60, 180]
+      vor_horizon_min: [30, 60, 120, 240, 480]
+    variants:
+    - budget: 1.0
+      arms: ['0']
+    - budget: 1.0
+      periods_min: [720]
+      level_busy: false
+      accept_check: 'off'
+      arms: [S-vor1-2L]
+    - budget: 1.0
+      periods_min: [1440]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [360]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [F]
+    - budget: 1.0
+      periods_min: [120]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: 1.0
+      periods_min: [960]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: null
+      periods_min: [120]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: null
+      periods_min: [240]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: null
+      periods_min: [480]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-thr]
+    - budget: null
+      periods_min: [720]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    - budget: null
+      periods_min: [960]
+      full_bar: null
+      cooldown_min: 60
+      vor_horizon_min: 240
+      level_busy: true
+      accept_check: 'on'
+      arms: [H-rise-thr, H-thr]
+    heal_thresholds:
+      H-thr: [0.125, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
+      H-rise-thr: [0.00625, 0.0125, 0.025, 0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7]
+  fullonly-base:
+    base:
+      hours: 24
+      rate_scales: [1.0]
+      k_abs: [2]
+      chips: [900, 901, 902, 903, 904, 905, 906, 907, 908, 909]
+      stream:
+        step_min: 15
+        periods_min: [720]
+        phase: random
+        reference: 'off'
+        cooldown_pass: disjoint
+        accept_seed: independent
+        init_seeds: 8
+        init_attr_mult: 4
+        boundary_every_min: 240
+        idle_every_min: 60
+        idle_len_min: 15
+        iso_mult_data: 2.4
+        iso_mult_anc: 1.35
+    axes:
+      budget: [1.0]
+      distances: [7]
+      meas_min_per_qubit: [0.124]
+      init: [plain_ms]
+      reaction_overhead_min: [5]
+      periods_min:
+      - [720]
+      vor_pause_weight: [1.0]
+      level_idle: [false]
+      level_busy: [false]
+      iso_cost_weight: [1.0]
+      iso_rota_min: [null]
+      cooldown_min: [60]
+      vor_z: [3.0]
+      vor_horizon_min: [240]
+      vor_noise_steps: [36]
+      vor_ref_steps: [6]
+      accept_check: ['off']
+    arms: [S-vor1-2L, '0']
+    cells:
+      arrivals: {}
+    variants:
+    - budget: 1.0
+      periods_min: [720]
+      vor_pause_weight: 1.0
+      level_idle: false
+      level_busy: false
+      iso_cost_weight: 1.0
+      iso_rota_min: null
+      cooldown_min: 60
+      vor_z: 3.0
+      vor_horizon_min: 240
+      vor_noise_steps: 36
+      vor_ref_steps: 6
+      accept_check: 'off'
+      init: plain_ms
+      arms: [S-vor1-2L]
+    - budget: 1.0
+      arms: ['0']
+  fullonly-ibm:
+    extends: fullonly-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [1.0]
+      full_bar: [0.025, 0.05, 0.1, 0.2, 0.4]
+  fullonly-ibm3x:
+    extends: fullonly-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [3.0]
+      full_bar: [0.025, 0.05, 0.1, 0.2, 0.4]
+  fullonly-excursion-high:
+    extends: fullonly-base
+    base: {faults: excursion_high}
+    axes:
+      drift_profiles:
+      - [sourced_slow]
+      fault_rate_scale: [1.0]
+      full_bar: [0.1, 0.2, 0.4]
+  fullonly-growth-fast-narrow:
+    extends: fullonly-base
+    base: {faults: none}
+    axes:
+      drift_profiles:
+      - [growth_fast_narrow]
+      fault_rate_scale: [0.0]
+      full_bar: [0.025, 0.05, 0.1, 0.2, 0.4]
+  fullonlyh-base:
+    base:
+      hours: 24
+      rate_scales: [1.0]
+      k_abs: [2]
+      chips: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+      stream:
+        step_min: 15
+        periods_min: [720]
+        phase: random
+        reference: 'off'
+        cooldown_pass: disjoint
+        accept_seed: independent
+        init_seeds: 8
+        init_attr_mult: 4
+        boundary_every_min: 240
+        idle_every_min: 60
+        idle_len_min: 15
+        iso_mult_data: 2.4
+        iso_mult_anc: 1.35
+    axes:
+      budget: [1.0]
+      distances: [7]
+      meas_min_per_qubit: [0.124]
+      init: [plain_ms]
+      reaction_overhead_min: [5]
+      periods_min:
+      - [720]
+      vor_pause_weight: [1.0]
+      level_idle: [false]
+      level_busy: [false]
+      iso_cost_weight: [1.0]
+      iso_rota_min: [null]
+      cooldown_min: [60]
+      vor_z: [3.0]
+      vor_horizon_min: [240]
+      vor_noise_steps: [36]
+      vor_ref_steps: [6]
+      accept_check: ['off']
+    arms: [S-vor1-2L, '0']
+    cells:
+      arrivals: {}
+    variants:
+    - budget: 1.0
+      periods_min: [720]
+      vor_pause_weight: 1.0
+      level_idle: false
+      level_busy: false
+      iso_cost_weight: 1.0
+      iso_rota_min: null
+      cooldown_min: 60
+      vor_z: 3.0
+      vor_horizon_min: 240
+      vor_noise_steps: 36
+      vor_ref_steps: 6
+      accept_check: 'off'
+      init: plain_ms
+      arms: [S-vor1-2L]
+    - budget: 1.0
+      arms: ['0']
+  fullonlyh-ibm:
+    extends: fullonlyh-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [1.0]
+      full_bar: [0.025, 0.05, 0.1, 0.2, 0.4]
+  fullonlyh-ibm3x:
+    extends: fullonlyh-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [3.0]
+      full_bar: [0.025, 0.05, 0.1, 0.2, 0.4]
+  fullonlyh-excursion-high:
+    extends: fullonlyh-base
+    base: {faults: excursion_high}
+    axes:
+      drift_profiles:
+      - [sourced_slow]
+      fault_rate_scale: [1.0]
+      full_bar: [0.1, 0.2, 0.4]
+  fullonlyh-growth-fast-narrow:
+    extends: fullonlyh-base
+    base: {faults: none}
+    axes:
+      drift_profiles:
+      - [growth_fast_narrow]
+      fault_rate_scale: [0.0]
+      full_bar: [0.025, 0.05, 0.1, 0.2, 0.4]
+  sotat2-base:
+    base:
+      hours: 24
+      rate_scales: [1.0]
+      k_abs: [2]
+      chips: [900, 901, 902, 903, 904, 905, 906, 907, 908, 909]
+      stream:
+        step_min: 15
+        periods_min: [720]
+        phase: random
+        reference: 'off'
+        cooldown_pass: disjoint
+        accept_seed: independent
+        init_seeds: 8
+        init_attr_mult: 4
+        boundary_every_min: 240
+        idle_every_min: 60
+        idle_len_min: 15
+        iso_mult_data: 2.4
+        iso_mult_anc: 1.35
+    axes:
+      budget: [1.0]
+      distances: [7]
+      meas_min_per_qubit: [0.124]
+      init: [plain_ms]
+      reaction_overhead_min: [5]
+      periods_min:
+      - [1440]
+      vor_pause_weight: [1.0]
+      level_idle: [true]
+      level_busy: [true]
+      full_bar: [null]
+      iso_cost_weight: [1.0]
+      iso_rota_min: [null]
+      cooldown_min: [60]
+      vor_z: [3.0]
+      vor_horizon_min: [240]
+      vor_noise_steps: [36]
+      vor_ref_steps: [6]
+      iso_max: [1]
+      tune_seed: [0]
+      select_seed: [null]
+      accept_check: ['on']
+      reloc_threshold: [0.98, 0.99, 0.995, 1.0, 1.01, 1.02, 1.03, null]
+      insitu_period: [60, 120, 240, 480, 720, 1440, null]
+    arms: [R-reloc, C-insitu]
+    cells:
+      arrivals: {}
+    variants:
+    - reloc_threshold: 0.98
+      insitu_period: null
+      arms: [R-reloc]
+    - reloc_threshold: 0.99
+      insitu_period: null
+      arms: [R-reloc]
+    - reloc_threshold: 0.995
+      insitu_period: null
+      arms: [R-reloc]
+    - reloc_threshold: 1.0
+      insitu_period: null
+      arms: [R-reloc]
+    - reloc_threshold: 1.01
+      insitu_period: null
+      arms: [R-reloc]
+    - reloc_threshold: 1.02
+      insitu_period: null
+      arms: [R-reloc]
+    - reloc_threshold: 1.03
+      insitu_period: null
+      arms: [R-reloc]
+    - reloc_threshold: null
+      insitu_period: 60
+      arms: [C-insitu]
+    - reloc_threshold: null
+      insitu_period: 120
+      arms: [C-insitu]
+    - reloc_threshold: null
+      insitu_period: 240
+      arms: [C-insitu]
+    - reloc_threshold: null
+      insitu_period: 480
+      arms: [C-insitu]
+    - reloc_threshold: null
+      insitu_period: 720
+      arms: [C-insitu]
+    - reloc_threshold: null
+      insitu_period: 1440
+      arms: [C-insitu]
+  sotat2-ibm:
+    extends: sotat2-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [1.0]
+  sotat2-ibm3x:
+    extends: sotat2-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [3.0]
+  sotat2-excursion-high:
+    extends: sotat2-base
+    base: {faults: excursion_high}
+    axes:
+      drift_profiles:
+      - [sourced_slow]
+      fault_rate_scale: [1.0]
+  sotat2-growth-fast-narrow:
+    extends: sotat2-base
+    base: {faults: none}
+    axes:
+      drift_profiles:
+      - [growth_fast_narrow]
+      fault_rate_scale: [0.0]
+  sotaf3-base:
+    base:
+      hours: 24
+      rate_scales: [1.0]
+      k_abs: [2]
+      chips: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+      stream:
+        step_min: 15
+        periods_min: [720]
+        phase: random
+        reference: 'off'
+        cooldown_pass: disjoint
+        accept_seed: independent
+        init_seeds: 8
+        init_attr_mult: 4
+        boundary_every_min: 240
+        idle_every_min: 60
+        idle_len_min: 15
+        iso_mult_data: 2.4
+        iso_mult_anc: 1.35
+    axes:
+      budget: [1.0]
+      distances: [7]
+      meas_min_per_qubit: [0.124]
+      init: [plain_ms]
+      reaction_overhead_min: [5]
+      periods_min:
+      - [1440]
+      vor_pause_weight: [1.0]
+      level_idle: [true]
+      level_busy: [true]
+      full_bar: [null]
+      iso_cost_weight: [1.0]
+      iso_rota_min: [null]
+      cooldown_min: [60]
+      vor_z: [3.0]
+      vor_horizon_min: [240]
+      vor_noise_steps: [36]
+      vor_ref_steps: [6]
+      iso_max: [1]
+      tune_seed: [0]
+      select_seed: [null]
+      accept_check: ['on']
+      reloc_threshold: [0.98, 0.99, 1.0, null]
+      insitu_period: [60, 120, null]
+    arms: [R-reloc, C-insitu]
+    cells:
+      arrivals: {}
+    variants:
+    - reloc_threshold: 0.98
+      insitu_period: null
+      arms: [R-reloc]
+    - reloc_threshold: 0.99
+      insitu_period: null
+      arms: [R-reloc]
+    - reloc_threshold: 1.0
+      insitu_period: null
+      arms: [R-reloc]
+    - reloc_threshold: null
+      insitu_period: 60
+      arms: [C-insitu]
+    - reloc_threshold: null
+      insitu_period: 120
+      arms: [C-insitu]
+  sotaf3-ibm:
+    extends: sotaf3-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [1.0]
+  sotaf3-ibm3x:
+    extends: sotaf3-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [3.0]
+  sotaf3-excursion-high:
+    extends: sotaf3-base
+    base: {faults: excursion_high}
+    axes:
+      drift_profiles:
+      - [sourced_slow]
+      fault_rate_scale: [1.0]
+  sotaf3-growth-fast-narrow:
+    extends: sotaf3-base
+    base: {faults: none}
+    axes:
+      drift_profiles:
+      - [growth_fast_narrow]
+      fault_rate_scale: [0.0]
+  randb-base:
+    base:
+      hours: 24
+      rate_scales: [1.0]
+      k_abs: [2]
+      chips: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+      stream:
+        step_min: 15
+        periods_min: [720]
+        phase: random
+        reference: 'off'
+        cooldown_pass: disjoint
+        accept_seed: independent
+        init_seeds: 8
+        init_attr_mult: 4
+        boundary_every_min: 240
+        idle_every_min: 60
+        idle_len_min: 15
+        iso_mult_data: 2.4
+        iso_mult_anc: 1.35
+    axes:
+      budget: [1.0]
+      distances: [7]
+      meas_min_per_qubit: [0.124]
+      init: [plain_ms]
+      reaction_overhead_min: [5]
+      periods_min:
+      - [720]
+      vor_pause_weight: [1.0]
+      level_idle: [true]
+      level_busy: [false]
+      iso_cost_weight: [1.0]
+      iso_rota_min: [null]
+      vor_z: [3.0]
+      vor_noise_steps: [36]
+      vor_ref_steps: [6]
+      accept_check: ['off']
+      select_seed: [0, 1, 2, 3, 4]
+      tune_seed: [0]
+    arms: [S-vor1-2L]
+    cells:
+      arrivals: {}
+  randb-ibm:
+    extends: randb-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [1.0]
+      full_bar: [0.2]
+      cooldown_min: [240]
+      vor_horizon_min: [240]
+    variants:
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: 0.2
+      cooldown_min: 240
+      vor_horizon_min: 240
+      level_busy: false
+      accept_check: 'off'
+      level_idle: true
+      arms: [S-vor1-2L]
+  randb-ibm3x:
+    extends: randb-base
+    base: {faults: ibm_taqe}
+    axes:
+      drift_profiles:
+      - [ibm_taqe]
+      fault_rate_scale: [3.0]
+      full_bar: [0.1]
+      cooldown_min: [0]
+      vor_horizon_min: [240]
+    variants:
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: 0.1
+      cooldown_min: 0
+      vor_horizon_min: 240
+      level_busy: false
+      accept_check: 'off'
+      level_idle: true
+      arms: [S-vor1-2L]
+  randb-excursion-high:
+    extends: randb-base
+    base: {faults: excursion_high}
+    axes:
+      drift_profiles:
+      - [sourced_slow]
+      fault_rate_scale: [1.0]
+      full_bar: [0.4]
+      cooldown_min: [60]
+      vor_horizon_min: [120]
+    variants:
+    - budget: 1.0
+      periods_min: [720]
+      full_bar: 0.4
+      cooldown_min: 60
+      vor_horizon_min: 120
+      level_busy: false
+      accept_check: 'off'
+      level_idle: true
+      arms: [S-vor1-2L]

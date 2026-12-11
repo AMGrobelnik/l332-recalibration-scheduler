@@ -1,0 +1,245 @@
+# Noise-drift model (hourly steps). Units: GHz, microseconds, hours. A profile (below) picks the
+# mechanisms; `all` is the original model (TLS diffusion, jumps and arrivals, T1 walk), unchanged.
+rate_scale: 1.0  # multiplies every rate or step size (legacy T1 walk: only 0 switches it off); 0 = no drift
+hours: 72  # horizon; the trace holds hours 0..72
+profile: all  # default profile when none is given
+diffusion_mhz_per_sqrt_hour: 2.5  # D; displacement after t hours has std 2*D*sqrt(t) (Klimov 2018, arXiv 1809.01043)
+jump_rate_hz: [5.0e-5, 5.0e-3]  # per-TLS telegraphic jump rate, log-uniform (50 uHz to 5 mHz, arXiv 1809.01043)
+jump_max_mhz: 60.0  # each TLS toggles to an offset uniform in +-60 MHz (jumps up to ~60 MHz, arXiv 1809.01043; distribution ASSUMED)
+arrival_per_qubit_per_hour: 0.0155  # calibrate_arrival_rate to 0.01 outliers per gate per 24 h (arXiv 2308.02321 SI VIII)
+arrival_band_ghz: 1.0  # new TLS centres uniform in [fmax - band, fmax], as in sample_chip
+arrival_t1_us: [3.0, 20.0]  # new TLS peak relaxation time at resonance (as sample_chip, ASSUMED)
+arrival_width_ghz: [0.002, 0.008]  # new TLS half-width (as sample_chip, ASSUMED)
+t1_sigma_per_day: 0.1  # background T1 lognormal random walk (ASSUMED)
+
+# New mechanisms (each on its own random stream).
+freq_drift_mhz_per_sqrt_hour: 0.1  # qubit frequency walk; ~0.5 MHz after a day, as the ~500 kHz flux-tunable instability (arXiv 1901.04417)
+dephasing_sigma_per_day: 0.2  # lognormal walk of the flux-noise amplitude kphi (ASSUMED; no sourced rate)
+ctrl_sq_rad_per_sqrt_hour: 0.005  # 1Q over-rotation walk since calibration (ASSUMED; gate error growth has no sourced rate)
+ctrl_cz_rad_per_sqrt_hour: 0.01  # CZ conditional-phase walk since calibration (ASSUMED; no sourced rate)
+global_t1_sigma: 0.15  # stationary std of the chip-wide log T1 (ASSUMED; fridge drift has no sourced rate)
+global_t1_tau_hours: 20.0  # its correlation time, T1 correlated over 10-30 h (arXiv 2105.15201 App. H)
+burst_per_hour: 360.0  # radiation bursts, 1 per 10 s on a 26-qubit chip (arXiv 2104.05219); ~1 per h for large ones (arXiv 2408.13687)
+burst_decay_ms: 30.0  # burst decay 25-30 ms (arXiv 2104.05219); a burst covers this share of a batch
+burst_batch_s: 1.0  # wall time of one measurement batch (ASSUMED; 200k shots of d rounds at ~1 us)
+burst_footprint_qubits: 30  # qubits a burst covers, ~30-qubit neighbourhoods (arXiv 2408.13687), whole 26-qubit chip (arXiv 2104.05219)
+burst_t1_factor: 0.05  # T1 multiplier of covered qubits during a burst, "saturated" qubits (arXiv 2104.05219; value ASSUMED)
+readout_sigma_per_day: 0.2  # lognormal walk of each qubit's readout error (ASSUMED; no sourced rate)
+readout_max: 0.3  # cap on the readout error (the circuit's P_MAX)
+
+profiles:
+  all: [tls_diffusion, tls_jumps, tls_arrivals, t1_walk]
+  tls_diffusion: [tls_diffusion]
+  tls_jumps: [tls_jumps]
+  tls_arrivals: [tls_arrivals]
+  t1_walk: [t1_walk]
+  freq_drift: [freq_drift]
+  dephasing_drift: [dephasing_drift]
+  control_miscal: [control_miscal]
+  global_t1: [global_t1]
+  burst: [burst]
+  readout_drift: [readout_drift]
+  calm: []  # no stationary drift: the background of a clean fault step response
+  mixed_realistic: [tls_diffusion, tls_jumps, tls_arrivals, t1_walk, freq_drift, dephasing_drift, control_miscal, global_t1, burst, readout_drift]
+  # published value; dephasing, control miscalibration and readout drift are left out (no rate).
+  # `params` override the file-level values above for this profile only.
+  sourced_mix:
+    mechanisms: [tls_diffusion, tls_jumps, tls_arrivals, freq_drift, global_t1, t1_walk, burst]
+    params:
+      diffusion_mhz_per_sqrt_hour: 2.5  # sourced: D = 2.5 MHz/sqrt(h), arXiv 1809.01043 (Klimov 2018)
+      jump_rate_hz: [5.0e-5, 5.0e-3]  # sourced: 50 uHz to 5 mHz per TLS, arXiv 1809.01043
+      jump_max_mhz: 60.0  # sourced: largest jump ~60 MHz, arXiv 1809.01043 (offset distribution assumed)
+      arrival_per_qubit_per_hour: 0.0155  # sourced by calibration to 0.01 outliers/gate/24 h, arXiv 2308.02321 SI VIII B
+      freq_drift_mhz_per_sqrt_hour: 0.1  # sourced: inside +-1 MHz over 25 h (arXiv 1809.01043) and ~500 kHz (arXiv 1901.04417)
+      global_t1_tau_hours: 20.0  # sourced: T1 autocorrelation 10-30 h, arXiv 2105.15201 App. H
+      global_t1_sigma: 0.15  # assumed, no published rate
+      t1_sigma_per_day: 0.1  # assumed, no published rate
+      burst_per_hour: 1.0  # sourced: about 1 large burst per hour on Willow, arXiv 2408.13687
+      burst_decay_ms: 0.4  # sourced: exponential decay ~400 us on Willow, arXiv 2408.13687
+      burst_footprint_qubits: 30  # sourced: neighbourhoods of ~30 qubits, arXiv 2408.13687
+      burst_t1_factor: 0.05  # assumed, no published rate (saturated qubits, number not stated)
+  # Same as sourced_mix without the three TLS mechanisms (tls_arrivals, tls_diffusion, tls_jumps):
+  # outliers in grids using it come only from the injected faults, at the paper's rate times the
+  # grid's rate scale. What remains: frequency drift, global T1, T1 walk, bursts at 1 per hour.
+  sourced_slow:
+    mechanisms: [freq_drift, global_t1, t1_walk, burst]
+    params:
+      freq_drift_mhz_per_sqrt_hour: 0.1  # sourced: inside +-1 MHz over 25 h (arXiv 1809.01043) and ~500 kHz (arXiv 1901.04417)
+      global_t1_tau_hours: 20.0  # sourced: T1 autocorrelation 10-30 h, arXiv 2105.15201 App. H
+      global_t1_sigma: 0.15  # assumed, no published rate
+      t1_sigma_per_day: 0.1  # assumed, no published rate
+      burst_per_hour: 1.0  # sourced: about 1 large burst per hour on Willow, arXiv 2408.13687
+      burst_decay_ms: 0.4  # sourced: exponential decay ~400 us on Willow, arXiv 2408.13687
+      burst_footprint_qubits: 30  # sourced: neighbourhoods of ~30 qubits, arXiv 2408.13687
+      burst_t1_factor: 0.05  # assumed, no published rate (saturated qubits, number not stated)
+  # The per-qubit T1 and readout walks are Ornstein-Uhlenbeck processes fitted to the published TAQE
+  # calibration snapshots (Zenodo 4898393; 5 backends, 2019-2021, daily cadence). Off, and
+  # why: the TLS mechanisms (no IBM TLS rate), dephasing_drift (no flux noise on a fixed-frequency
+  # qubit), control_miscal (IBM gate errors are post-calibration snapshots, not a walk), burst (not
+  # in IBM data). IBM T1 values carry fit noise: sigmas are upper bounds, taus lower bounds.
+  ibm_taqe:
+    mechanisms: [freq_drift, global_t1, t1_walk, readout_drift]
+    params:
+      freq_drift_mhz_per_sqrt_hour: 0.1  # cited: ~0.5 MHz range of IBM frequencies, Xu-Szefer 2023 p. 4 (0.1 sqrt(24) = 0.49)
+      global_t1_sigma: 0.126714  # fit: std of the chip-wide median log T1, median of 5 backends
+      global_t1_tau_hours: 14.007021  # fit: lag-1 r 0.180 at 24 h, -24 / ln r
+      t1_ou_sigma: 0.200737  # fit: per-qubit residual std of log T1, median of 5 backends
+      t1_ou_tau_hours: 25.611099  # fit: pooled lag-1 r 0.392 at 24 h
+      readout_ou_sigma: 0.343131  # fit: per-qubit residual std of log readout error
+      readout_ou_tau_hours: 26.199031  # fit: pooled lag-1 r 0.400 at 24 h
+  # sourced_slow with the burst rate and decay of a 26-qubit chip, 1 per 10 s and 25-30 ms
+  # (arXiv 2104.05219, as the file-level values above).
+  slow_bursty:
+    mechanisms: [freq_drift, global_t1, t1_walk, burst]
+    params:
+      freq_drift_mhz_per_sqrt_hour: 0.1  # sourced: inside +-1 MHz over 25 h (arXiv 1809.01043) and ~500 kHz (arXiv 1901.04417)
+      global_t1_tau_hours: 20.0  # sourced: T1 autocorrelation 10-30 h, arXiv 2105.15201 App. H
+      global_t1_sigma: 0.15  # ASSUMED, no published rate (as sourced_slow)
+      t1_sigma_per_day: 0.1  # ASSUMED, no published rate (as sourced_slow)
+      burst_per_hour: 360.0  # sourced: 1 burst per 10 s on a 26-qubit chip, arXiv 2104.05219
+      burst_decay_ms: 30.0  # sourced: decay 25-30 ms, arXiv 2104.05219
+      burst_footprint_qubits: 30  # sourced: neighbourhoods of ~30 qubits, arXiv 2408.13687
+      burst_t1_factor: 0.05  # ASSUMED, no published rate (saturated qubits, number not stated)
+  # numbers are read from the arXiv PDFs. Every profile is sourced_slow's
+  # background (values and sources as above) plus the regime's own mechanism; a value not in the
+  # cited papers is marked ASSUMED, a converted one "conv." with the conversion.
+  # Weak gap engineering: bursts at McEwen's rate and recovery.
+  gapeng_weak:
+    mechanisms: [freq_drift, global_t1, t1_walk, burst]
+    params:
+      freq_drift_mhz_per_sqrt_hour: 0.1  # as sourced_slow (arXiv 1809.01043, 1901.04417)
+      global_t1_tau_hours: 20.0  # as sourced_slow (arXiv 2105.15201 App. H)
+      global_t1_sigma: 0.15  # ASSUMED, as sourced_slow
+      t1_sigma_per_day: 0.1  # ASSUMED, as sourced_slow
+      # conv.: "1 per 38.96 seconds for a 10 mm x 10 mm chip area" (2402.15644 p. 10), 3600 /
+      # 38.96 = 92.4 per hour; not scaled to a 97-qubit chip's area (not stated): ASSUMED as is
+      burst_per_hour: 92.4
+      burst_decay_ms: 8.5
+      burst_footprint_qubits: 30  # ASSUMED
+      burst_t1_factor: 0.05  # ASSUMED (not stated in any paper)
+  # Strong gap engineering: "0 events" in 6000 s (2402.15644 p. 10), so only the residual
+  # correlated errors remain. Numerically the same as sourced_slow's burst values.
+  gapeng_strong:
+    mechanisms: [freq_drift, global_t1, t1_walk, burst]
+    params:
+      freq_drift_mhz_per_sqrt_hour: 0.1  # as sourced_slow (arXiv 1809.01043, 1901.04417)
+      global_t1_tau_hours: 20.0  # as sourced_slow (arXiv 2105.15201 App. H)
+      global_t1_sigma: 0.15  # ASSUMED, as sourced_slow
+      t1_sigma_per_day: 0.1  # ASSUMED, as sourced_slow
+      burst_per_hour: 1.0  # residual "approximately one-per-hour", 2603.13460 p. 1
+      burst_decay_ms: 0.4  # ASSUMED (not stated for the residual)
+      burst_footprint_qubits: 30  # ASSUMED
+      burst_t1_factor: 0.05  # ASSUMED
+  # Error growth since the last calibration (CaliQEC 2412.02036): each 1Q gate and CZ adds
+  # p0 (10^(dt / T) - 1) to its error, dt since that gate's own last calibration (a retune of the
+  # qubit or coupler by any arm restarts it), so the growing part is p0 x 10^(dt / T) from p0 at
+  # calibration, "the time required for the error rate to increase by a factor of 10" (p. 9).
+  # conv.: the simulator's gates have their own error at calibration (d 7 median 6.5e-4 1Q, 3.6e-3
+  # CZ); ASSUMED that the growth adds to it rather than replacing it, and that idle and readout do
+  # not grow (the paper gives gate errors). p0 x 10^(dt / T) is capped at device.P_MAX (0.3).
+  growth_fast_narrow:
+    mechanisms: [freq_drift, global_t1, t1_walk, burst, cal_growth]
+    params: &growth_bg
+      freq_drift_mhz_per_sqrt_hour: 0.1  # as sourced_slow (arXiv 1809.01043, 1901.04417)
+      global_t1_tau_hours: 20.0  # as sourced_slow (arXiv 2105.15201 App. H)
+      global_t1_sigma: 0.15  # ASSUMED, as sourced_slow
+      t1_sigma_per_day: 0.1  # ASSUMED, as sourced_slow
+      burst_per_hour: 1.0  # as sourced_slow (arXiv 2408.13687)
+      burst_decay_ms: 0.4  # as sourced_slow (arXiv 2408.13687)
+      burst_footprint_qubits: 30  # as sourced_slow (arXiv 2408.13687)
+      burst_t1_factor: 0.05  # ASSUMED, as sourced_slow
+      growth_p0_sq: 1.0e-3  # "10 times below" the 1% threshold, 2412.02036 p. 9
+      growth_p0_cz: 1.0e-3  # same p0 for CZ, 2412.02036 p. 9
+      growth_t_mean_hours: 14.08  # "log-normal distribution with a mean of 14.08 hours", p. 9
+      growth_t_sigma: 0.25  # ASSUMED: std of log T, not read (Fig. 9 only); narrow variant
+  growth_fast_wide:
+    mechanisms: [freq_drift, global_t1, t1_walk, burst, cal_growth]
+    params:
+      <<: *growth_bg
+      growth_t_sigma: 0.75  # ASSUMED: std of log T, not read (Fig. 9 only); wide variant
+  growth_slow_narrow:
+    mechanisms: [freq_drift, global_t1, t1_walk, burst, cal_growth]
+    params:
+      <<: *growth_bg
+      growth_t_mean_hours: 28.016  # "a doubled mean of 28.016", the paper's future model, p. 9
+  growth_slow_wide:
+    mechanisms: [freq_drift, global_t1, t1_walk, burst, cal_growth]
+    params:
+      <<: *growth_bg
+      growth_t_mean_hours: 28.016  # "a doubled mean of 28.016", the paper's future model, p. 9
+      growth_t_sigma: 0.75  # ASSUMED: std of log T, not read (Fig. 9 only); wide variant
+  # Common-mode control-electronics drift: a 1Q over-rotation and CZ phase walk shared by
+  # every qubit of one controller (consecutive qubit indices); a qubit's or coupler's offset is
+  # the walk since its own last calibration, so a whole-chip retune clears every offset and a
+  # single-qubit repair that qubit's (and its retuned couplers'). Size: "the DRAG gate error
+  # increases by 87% from the initial calibration" as the device heats by nearly 5 C
+  # (2511.22580 p. 5). conv.: +87% of the d 7 median 1Q error at calibration (6.5e-4, chips 10
+  # and 11) is 5.7e-4 = sin^2(theta / 2), theta = 0.0477 rad; ASSUMED that this is the walk's std
+  # after one day (rate per hour not stated), 0.0477 / sqrt(24) = 0.00974 rad/sqrt(h).
+  # CZ: ASSUMED the same +87% of the median CZ error (3.6e-3): 0.75 sin^2(phi / 2) = 3.1e-3,
+  # phi = 0.129 rad after a day, 0.0263 rad/sqrt(h) (no CZ number in either paper). A walk, not
+  # the steady rise of "days 5, 7 to 10": ASSUMED, the direction of the temperature change is not
+  # stated.
+  common_ctrl_all:
+    mechanisms: [freq_drift, global_t1, t1_walk, burst, common_ctrl]
+    params: &common_bg
+      freq_drift_mhz_per_sqrt_hour: 0.1  # as sourced_slow (arXiv 1809.01043, 1901.04417)
+      global_t1_tau_hours: 20.0  # as sourced_slow (arXiv 2105.15201 App. H)
+      global_t1_sigma: 0.15  # ASSUMED, as sourced_slow
+      t1_sigma_per_day: 0.1  # ASSUMED, as sourced_slow
+      burst_per_hour: 1.0  # as sourced_slow (arXiv 2408.13687)
+      burst_decay_ms: 0.4  # as sourced_slow (arXiv 2408.13687)
+      burst_footprint_qubits: 30  # as sourced_slow (arXiv 2408.13687)
+      burst_t1_factor: 0.05  # ASSUMED, as sourced_slow
+      common_sq_rad_per_sqrt_hour: 0.00974  # conv. above from 2511.22580 p. 5
+      common_cz_rad_per_sqrt_hour: 0.0263  # ASSUMED, conv. above
+      common_group_size: 97  # ASSUMED (all 97 share one controller)
+  common_ctrl_8:
+    mechanisms: [freq_drift, global_t1, t1_walk, burst, common_ctrl]
+    params:
+      <<: *common_bg
+      common_group_size: 8  # ASSUMED: one 8-channel control board per 8 qubits (not stated)
+  # Short-memory heavy-tailed readout and 1Q error with a persistent noisy group (IQM
+  # 250-day record 2508.21231). Daily data only: nothing within a day is sourced.
+  iqm_tails:
+    mechanisms: [freq_drift, global_t1, t1_walk, burst, readout_drift, sq_drift, noisy_group]
+    params:
+      freq_drift_mhz_per_sqrt_hour: 0.1  # as sourced_slow (arXiv 1809.01043, 1901.04417)
+      global_t1_tau_hours: 20.0  # as sourced_slow (arXiv 2105.15201 App. H)
+      global_t1_sigma: 0.15  # ASSUMED, as sourced_slow
+      t1_sigma_per_day: 0.1  # ASSUMED, as sourced_slow ("moderate multi-day persistence", p. 6)
+      burst_per_hour: 1.0  # as sourced_slow (arXiv 2408.13687)
+      burst_decay_ms: 0.4  # as sourced_slow (arXiv 2408.13687)
+      burst_footprint_qubits: 30  # as sourced_slow (arXiv 2408.13687)
+      burst_t1_factor: 0.05  # ASSUMED, as sourced_slow
+      # conv.: readout fidelity 0.972 +- 0.020 (p. 3) is error 0.028 +- 0.020, relative spread
+      # 0.714, log-normal std sqrt(ln(1 + 0.714^2)) = 0.642 about the simulator's level (P_MEAS
+      # 8e-3, kept: ASSUMED). ASSUMED that the whole spread (qubits and days) is over time.
+      readout_ou_sigma: 0.642
+      # ASSUMED: "lose significant memory after just one day" (p. 6) gives no value; 8 h makes the
+      # correlation at 24 h exp(-3) = 0.05
+      readout_ou_tau_hours: 8.0
+      readout_ou_df: 3.0  # ASSUMED tail shape: "heavy lower tails" (p. 4), t with 3 d.o.f. kicks
+      # conv.: 1Q gate fidelity 0.9983 +- 0.0035 (p. 4) is error 0.0017 +- 0.0035, relative spread
+      # 2.06, log-normal std sqrt(ln(1 + 2.06^2)) = 1.287, a multiplier with median 1 on the
+      # simulator's 1Q error (ASSUMED as readout)
+      sq_ou_sigma: 1.287
+      sq_ou_tau_hours: 8.0  # ASSUMED, as readout (p. 6, same sentence)
+      sq_ou_df: 3.0  # ASSUMED, as readout (p. 4)
+      # "a smaller group exhibits lower performance" (p. 8), size not stated: ASSUMED 10% (10 of
+      # 97 qubits), drawn once per chip, not repairable (it persists over the 250 days)
+      noisy_frac: 0.1
+      # conv., ASSUMED at 2 standard deviations below the mean fidelity: readout error 0.028 + 2 x
+      # 0.020 = 0.068 is 2.43 times 0.028 (p. 3); 1Q error 0.0017 + 2 x 0.0035 = 0.0087 is 5.12
+      # times 0.0017 (p. 4)
+      noisy_readout_factor: 2.43  # conv. from p. 3, 2 standard deviations ASSUMED
+      noisy_sq_factor: 5.12  # conv. from p. 4, 2 standard deviations ASSUMED
+
+calibration:
+  target_outliers_per_gate_per_day: 0.01
+  outlier_ratio: 1.0  # outlier gate: TLS relaxation rate at the gate frequency >= ratio * background rate
+  gates_per_qubit: 10  # gate frequencies uniform in [fmax - 0.65, fmax] GHz (the interaction window)
+  n_qubits: 49  # distance-5 patch
+  chip_seeds: [900, 901, 902, 903]
+  drift_seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
+  iterations: 3
