@@ -96,6 +96,21 @@ def test_summary_skips_step0_and_weights_by_service() -> None:
     assert out["pause_min"] == 7.5
 
 
+def test_filter_runs_keeps_only_the_chosen_chips_and_arms() -> None:
+    _, cfgs = configs("fullonly-ibm")
+    before = (list(cfgs[0]["chips"]), list(cfgs[0]["conditions"]))
+    out = S.filter_runs(cfgs, chips=[900], conds=["0"])
+    assert out and all(c["chips"] == [900] and c["conditions"] == ["0"] for c in out)
+    assert (cfgs[0]["chips"], cfgs[0]["conditions"]) == before  # the input is untouched
+    logical = S.filter_runs(cfgs, conds=[S.LOGICAL])
+    assert logical and all(c["conditions"] == [S.LOGICAL] for c in logical)
+    assert S.filter_runs(cfgs) is cfgs  # nothing chosen, nothing filtered
+    with pytest.raises(ValueError, match="unknown chips"):
+        S.filter_runs(cfgs, chips=[999])
+    with pytest.raises(ValueError, match="unknown arms"):
+        S.filter_runs(cfgs, conds=["no-such-arm"])
+
+
 @pytest.mark.slow
 def test_tiny_scan_end_to_end(tmp_path: Path) -> None:
     spec = tmp_path / "scan.yaml"

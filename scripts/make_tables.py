@@ -295,14 +295,15 @@ def table2(
     )
     lines.append(r"\midrule")
     lines.append(block_title("Ablations of Ours, budget-matched"))
-    ablations = [
+    ablation_rows = [
         ("Selective recalibration of random qubits",
-         [random_slot(cells, picks, env) for env, _ in ENVIRONMENTS]),
-        ("Without selective recalibration", column("ours_full_only", "budget")),
-        ("Without full recalibration", column("ours_selective_only", "budget")),
+         [random_slot(cells, picks, env) for env, _ in ENVIRONMENTS], True, False, False),
+        ("Without selective recalibration", column("ours_full_only", "budget"), True, False, False),
+        ("Without full recalibration", column("ours_selective_only", "budget"), True, False, False),
     ]
-    # No bold here: the budget-matched block above already marks the best values.
-    lines += [row_line(label, [p for c in cs for p in cell_pair(c)]) for label, cs in ablations]
+    # Same as the budget-matched block: the lowest error of each environment is bold within
+    # these rows; latency is not marked.
+    lines += row_lines(ablation_rows)
     lines.append(r"\bottomrule")
     return tabular(lines)
 

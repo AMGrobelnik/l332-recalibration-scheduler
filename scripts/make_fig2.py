@@ -27,7 +27,6 @@ from matplotlib.ticker import FormatStrFormatter, NullFormatter, NullLocator  # 
 ROOT = Path(__file__).resolve().parents[1]
 N_BOOT = 10000
 MINUTES_PER_DAY = 1440
-BUDGET_MIN_DAY = 102.4  # full recalibration once a day, the cap of the budget-matched rows
 SEED = 20261210
 BLUE = "#0072B2"
 AMBER = "#E69F00"
@@ -156,7 +155,6 @@ def draw(ax, drawn: list[tuple[dict, dict]], xmax_min: float) -> None:
             ax.annotate(f"{x:.1f}", xy=(xmax + pct(6), r["y"]), xytext=(0, 3 if above else -3),
                         textcoords="offset points", ha="left", va="bottom" if above else "top",
                         fontsize=7, annotation_clip=False)
-    ax.axvline(pct(BUDGET_MIN_DAY), color="black", lw=0.6, ls="--", zorder=1)
     ax.set_xlim(-0.05 * xmax, xmax)
     ax.set_xticks([0, 5, 10, 15] if xmax_min <= 240 else [0, 10, 20, 30, 40])
     ax.minorticks_off()
@@ -188,7 +186,7 @@ def main(argv: list[str] | None = None) -> None:
         panels.append((title, drawn, xmax, yscale))
 
     fig, axes = plt.subplots(1, len(panels), figsize=(7.0, 2.1))
-    fig.subplots_adjust(left=0.105, right=0.93, top=0.8, bottom=0.3, wspace=0.55)
+    fig.subplots_adjust(left=0.185, right=0.93, top=0.8, bottom=0.3, wspace=0.55)
     for i, (ax, (title, drawn, xmax, yscale)) in enumerate(zip(axes, panels)):
         draw(ax, drawn, xmax)
         ax.set_title(title, pad=3)
@@ -209,10 +207,8 @@ def main(argv: list[str] | None = None) -> None:
             ax.yaxis.set_minor_locator(NullLocator())
             ax.yaxis.set_minor_formatter(NullFormatter())
         if i == 0:
-            ax.set_ylabel("Logical error relative\nto no maintenance", labelpad=1)
+            ax.set_ylabel("Logical error\nrelative to\nno maintenance", rotation=0, ha="right", va="center", labelpad=4)
     handles = [Line2D([], [], ls="", label=name, **marker_kwargs(spec)) for name, spec in APPROACHES.items()]
-    handles.append(Line2D([], [], color="black", lw=0.6, ls="--",
-                          label=f"Budget ({pct(BUDGET_MIN_DAY):.2f}% of time)"))
     fig.legend(handles=handles, loc="upper center", ncol=len(handles), frameon=False, fontsize=7,
                bbox_to_anchor=(0.5, 1.0), handletextpad=0.3, columnspacing=1.5)
     args.out.mkdir(parents=True, exist_ok=True)

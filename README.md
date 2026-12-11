@@ -127,11 +127,29 @@ uv run python -m l332qt.scan joint2h-ibm --workers 16
 ```
 
 It writes `results/grids/joint2h-ibm/` with `calibration.csv`, `runs.csv` (one row per run) and
-`runs.jsonl` (each finished run's per-step rows). A grid that stops can be continued with
-`--resume`. Logs go to `results/logs/`.
+`runs.jsonl` (each finished run's per-step rows). `runs.csv` is written only after every run in
+the grid finishes. An interrupted grid leaves `calibration.csv` and `runs.jsonl`, and `--resume`
+continues it. Logs go to `results/logs/`.
+
+### Quick check
+
+One run checks the setup: held-out chip 10, no maintenance.
+
+```
+uv run python -m l332qt.scan joint2h-ibm --chips 10 --conds 0 --workers 1
+```
+
+It writes `runs.csv` and `runs.jsonl` into `results/grids/joint2h-ibm/`. It costs about
+7 CPU-minutes, one 24-hour run at d=7. There are no calibration runs, because arm 0 ignores
+the thresholds they set. The log line ending `mean ler 2.083e-03` gives the run's mean error rate over all 97 steps.
+Compare it with 0.0020829.
+The section "Why a rerun differs from the stored campaign" under Checks explains the
+comparison.
 
 Compute: the per-step wall times of the 9,783 runs stored from the report's grids average
-6.5 CPU-minutes per 24-hour run at d=7 (6.2 for the steps, 0.2 for the starting calibration).
+6.5 CPU-minutes per 24-hour run at d=7. Of that, 6.2 is the simulated steps and 0.2 is each
+run's own starting tune of the chip (step 0, `init_factor.py`), not the separate calibration
+runs.
 The 27 original grids hold 29,221 runs, 81 of them calibration runs, so the campaign is about 3,100
 CPU-hours; run it on a server. The six extra grids add 560 runs.
 
@@ -142,6 +160,9 @@ uv run python scripts/make_campaign.py   # results/grids    -> results/campaign/
 uv run python scripts/make_tables.py     # results/campaign -> results/tables/table2.tex, table3.tex
 uv run python scripts/make_fig2.py       # results/campaign -> results/figures/fig2-tradeoff.{png,pdf}
 ```
+
+`make_campaign.py` needs every grid in `scan.yaml`, the tuning grids (`joint2-*`) included. It
+stops with `no tuning grid joint2-<env>` when one is missing.
 
 Fig. 2's intervals are percentile bootstraps over the held-out chips (10,000 resamples, seed
 20261210). Every path above is under the gitignored `results/`.
@@ -176,7 +197,7 @@ tests/            pytest: grid expansion, cell names, summaries
 ## Checks
 
 ```
-uv run pytest                 # fast tests, a few seconds
+uv run pytest                 # fast tests, under 20 s
 uv run pytest -m slow         # one tiny end-to-end scan at d=3
 uv run python scripts/check_equivalence.py --reference-repo <generating-code-repo>
 ```

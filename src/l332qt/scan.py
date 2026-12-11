@@ -2,6 +2,9 @@
 
     uv run python -m l332qt.scan joint2h-ibm --out results/grids/joint2h-ibm --workers 8
 
+`--chips 10,11` and `--conds 0,S-vor1-2L` run only those chips and arms. With arm 0 alone the
+calibration runs are skipped, because arm 0 ignores the thresholds they set.
+
 A grid lists cells (a fault scenario) and axes whose product gives one configuration per
 combination; `variants` keep only the combinations the report ran, each with its arms. The run:
 
@@ -79,6 +82,32 @@ def load_yaml(path: Path) -> dict:
             return yaml.safe_load(fh)
     except (OSError, yaml.YAMLError) as err:
         raise ValueError(f"cannot read {path}: {err}") from err
+
+
+def comma_list(text: str) -> list[str]:
+    """A comma-separated option value as its non-empty parts, blanks dropped."""
+    return [p for p in (s.strip() for s in text.split(",")) if p]
+
+
+def chip_list(text: str) -> list[int]:
+    """`--chips 10,11` as chip numbers, at least one."""
+    parts = comma_list(text)
+    try:
+        chips = [int(p) for p in parts]
+    except ValueError as err:
+        raise argparse.ArgumentTypeError(
+            f"--chips wants integers like 10,11, got {text!r}") from err
+    if not chips:
+        raise argparse.ArgumentTypeError(f"--chips wants at least one chip, got {text!r}")
+    return chips
+
+
+def arm_list(text: str) -> list[str]:
+    """`--conds 0,S-vor1-2L` as arm names, at least one."""
+    arms = comma_list(text)
+    if not arms:
+        raise argparse.ArgumentTypeError(f"--conds wants at least one arm, got {text!r}")
+    return arms
 
 
 @dataclass
@@ -192,6 +221,31 @@ def signature(cfg: dict, job: tuple) -> str:
             st.pop(k, None)
     keep["stream"] = st
     return json.dumps([keep, list(job)], sort_keys=True, default=str)
+
+
+def filter_runs(cfgs: list[dict], *, chips: list[int] | None = None,
+                conds: list[str] | None = None) -> list[dict]:
+    """The configurations with only the chosen chips and arms, for a smaller run. An unknown chip
+    or arm is an error. A configuration without any chosen chip or arm is dropped."""
+    if chips is None and conds is None:
+        return cfgs
+    if chips is not None:
+        known = sorted({c for cfg in cfgs for c in cfg["chips"]})
+        unknown = [c for c in chips if c not in known]
+        if unknown:
+            raise ValueError(f"unknown chips {unknown}; the grid runs {known}")
+    if conds is not None:
+        known = list(dict.fromkeys(a for cfg in cfgs for a in cfg["conditions"]))
+        unknown = [a for a in conds if a not in known]
+        if unknown:
+            raise ValueError(f"unknown arms {unknown}; the grid runs {known}")
+    out = []
+    for cfg in cfgs:
+        keep_chips = [c for c in cfg["chips"] if chips is None or c in chips]
+        keep_arms = [a for a in cfg["conditions"] if conds is None or a in conds]
+        if keep_chips and keep_arms:
+            out.append({**cfg, "chips": keep_chips, "conditions": keep_arms})
+    return out
 
 
 class Runner:
@@ -331,9 +385,10 @@ def write_csv(rows: Iterable[dict], path: Path, columns: tuple[str, ...]) -> Non
 class Scan:
     """One grid run end to end into `out`."""
 
-    def __init__(self, grid: Grid, out: Path, *, workers: int, resume: bool = False) -> None:
+    def __init__(self, grid: Grid, out: Path, *, workers: int, resume: bool = False,
+                 chips: list[int] | None = None, conds: list[str] | None = None) -> None:
         self.grid, self.out = grid, out
-        self.cfgs = grid.configs()
+        self.cfgs = filter_runs(grid.configs(), chips=chips, conds=conds)
         self.calibration = Calibration(grid.calibration)
         scales = O.resolve_scales(self.cfgs[0])
         store = RS.RunStore.open(
@@ -343,13 +398,17 @@ class Scan:
         self.runner = Runner(store, scales, workers, out / "init")
 
     def run(self) -> Path:
-        jobs = self.calibration.jobs(self.cfgs)
-        thresholds = self.calibration.thresholds(
-            jobs, self.runner.run([(c, j) for _, c, j in jobs], "calibration"))
-        write_csv(({"background": k, "threshold": t} for k, t in thresholds.items()),
-                  self.out / "calibration.csv", ("background", "threshold"))
-        for cfg in self.cfgs:
-            cfg["stream"]["thresholds"] = [thresholds[Calibration.background(cfg)]]
+        if any(a != "0" for cfg in self.cfgs for a in cfg["conditions"]):
+            jobs = self.calibration.jobs(self.cfgs)
+            thresholds = self.calibration.thresholds(
+                jobs, self.runner.run([(c, j) for _, c, j in jobs], "calibration"))
+            write_csv(({"background": k, "threshold": t} for k, t in thresholds.items()),
+                      self.out / "calibration.csv", ("background", "threshold"))
+            for cfg in self.cfgs:
+                cfg["stream"]["thresholds"] = [thresholds[Calibration.background(cfg)]]
+        else:
+            logger.info("grid {}: only arm 0 selected, no calibration runs needed",
+                        self.grid.name)
         cfgs = report_configs(self.cfgs, self.grid)
         unique: dict[str, tuple[dict, tuple]] = {}
         users: dict[str, list[dict]] = {}
@@ -376,13 +435,18 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("grid", help="grid name in scan.yaml, e.g. joint2h-ibm")
     p.add_argument("--out", type=Path, help="output folder (default results/grids/<grid>)")
     p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--chips", type=chip_list, metavar="10,11",
+                   help="only these chips (default: every chip of the grid)")
+    p.add_argument("--conds", type=arm_list, metavar="0,S-vor1-2L",
+                   help="only these arms, by their code names (default: every arm)")
     p.add_argument("--scan-config", type=Path, default=SCAN_CONFIG)
     p.add_argument("--resume", action="store_true", help="continue a folder of this grid")
     a = p.parse_args(argv)
     O.setup_logging()
     out = a.out or O.ROOT / "results" / "grids" / a.grid
     try:
-        Scan(Grid.load(a.grid, a.scan_config), out, workers=a.workers, resume=a.resume).run()
+        Scan(Grid.load(a.grid, a.scan_config), out, workers=a.workers, resume=a.resume,
+             chips=a.chips, conds=a.conds).run()
     except RS.RunStoreError as err:
         raise SystemExit(f"refused: {err}") from err
 
