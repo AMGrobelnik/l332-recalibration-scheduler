@@ -188,8 +188,10 @@ FAIR_DEFAULTS = {"reaction_overhead_min": 0.0, "heal_threshold": None}
 # a qubit due there waits for the next busy step), with no damage estimate and no cost test,
 # charged the same isolation multiplier.
 SCHED_DEFAULTS = {"idle_every_min": None, "idle_len_min": 0, "boundary_every_min": None}
+# `full_gap_min` (None: off) spaces the full recalibrations: one does not start within that many
+# minutes of the start of the previous one (the first is never held back). Off, a run keeps its key.
 TWO_LEVEL_DEFAULTS = {"level_idle": True, "level_busy": True, "full_bar": None,
-                      "iso_mult_data": None, "iso_mult_anc": None, "iso_cost_weight": 1.0,
+                      "full_gap_min": None, "iso_mult_data": None, "iso_mult_anc": None, "iso_cost_weight": 1.0,
                       "iso_rota_min": None}
 # Several isolations (not in the report): with `iso_max` above 1, more than one qubit
 # the busy level may have cut out at the same time: at a busy step it adds qubits greedily
@@ -238,6 +240,10 @@ def _check_schedule(st: dict) -> None:
             raise ValueError(f"stream.{key} must be true or false, not {st[key]!r}")
     if st["full_bar"] is not None and float(st["full_bar"]) < 0:
         raise ValueError("stream.full_bar must be non-negative or null")
+    gap = st["full_gap_min"]
+    if gap is not None and (isinstance(gap, bool) or not isinstance(gap, (int, float))
+                            or float(gap) < int(st["step_min"])):
+        raise ValueError(f"stream.full_gap_min must be null or at least step_min, not {gap!r}")
     for key in ("iso_mult_data", "iso_mult_anc"):
         if st[key] is not None and float(st[key]) < 1.0:
             raise ValueError(f"stream.{key} must be at least 1, not {st[key]!r}")
@@ -899,6 +905,9 @@ def run_stream(
     lvl_idle = bool(st["level_idle"]) if two else True
     lvl_busy = two and bool(st["level_busy"]) and plan_sched is not None
     full_bar = st["full_bar"] if two and plan_sched is not None else None
+    full_gap = (float(st["full_gap_min"])
+                if full_bar is not None and st["full_gap_min"] is not None else None)
+    last_full: float | None = None  # start minute of the last full recalibration
     rota = (float(st["iso_rota_min"]) if two and st["level_busy"] and st["iso_rota_min"] is not None
             else None)  # the busy level as a fixed rota (`rota_due`)
     rota_k = 0  # retunes of the rota so far: the next is qubit rota_k mod N
@@ -1040,6 +1049,11 @@ def run_stream(
                     lb = damage_lower_bound(dmg, sigma, n_ref=n_ref, z=float(st["vor_z"]))
                     if full_bar is not None and sched_bound and start_min >= busy_until:
                         row["full_risk"], full_now = full_fire(lb, calstate.p_fail, full_bar)
+                        if (full_now and full_gap is not None and last_full is not None
+                                and start_min - last_full < full_gap):
+                            full_now = False  # too soon after the last full recalibration
+                        if full_now:
+                            last_full = float(start_min)
                 if full_now:
                     chosen = ()
                 elif not (lvl_idle and gate_ok):  # level 2 off, or held by the schedule

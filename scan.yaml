@@ -1559,3 +1559,89 @@ grids:
       accept_check: 'off'
       level_idle: true
       arms: [S-vor1-2L]
+  # Extra tuning grids for the two empty Fast drift budget-matched cells (Ours and Snake healing,
+  # rise trigger): settings with less recalibration latency, on the tuning chips. make_campaign.py
+  # pools them with joint2-growth-fast-narrow for the budget-matched goal only.
+  extra-ours-growth-fast-narrow:
+    extends: joint2-growth-fast-narrow
+    axes:
+      periods_min:
+      - [720]
+      budget: [1.0]
+      full_bar: [0.6, 0.8, 1.0]
+      cooldown_min: [60, 120, 240]
+      vor_horizon_min: [60, 120]
+      level_busy: [false]
+      accept_check: ['off']
+    arms: [S-vor1-2L]
+  extra-snake-growth-fast-narrow:
+    extends: joint2-growth-fast-narrow
+    axes:
+      periods_min:
+      - [960]
+      - [1440]
+      budget: [1.0]
+      cooldown_min: [60]
+      full_bar: [null]
+      vor_horizon_min: [240]
+      level_busy: [true]
+      accept_check: ['on']
+    variants:
+    - {budget: 1.0, periods_min: [960], full_bar: null, cooldown_min: 60, vor_horizon_min: 240,
+       level_busy: true, accept_check: 'on', arms: [H-rise-thr]}
+    - {budget: 1.0, periods_min: [1440], full_bar: null, cooldown_min: 60, vor_horizon_min: 240,
+       level_busy: true, accept_check: 'on', arms: [H-rise-thr]}
+    arms: [H-rise-thr]
+    heal_thresholds:
+      H-rise-thr: [0.5, 0.7, 1.0, 1.5, 2.0]
+  extra2h60-ours-growth-fast-narrow:
+    extends: joint2-growth-fast-narrow
+    axes:
+      periods_min:
+      - [720]
+      budget: [1.0]
+      full_bar: [2.0, 4.0, 8.0, 16.0]
+      full_gap_min: [480, 720, 1440]
+      cooldown_min: [240]
+      vor_horizon_min: [60]
+      level_busy: [false]
+      accept_check: ['off']
+    arms: [S-vor1-2L]
+  extra2h120-ours-growth-fast-narrow:
+    extends: extra2h60-ours-growth-fast-narrow
+    axes:
+      vor_horizon_min: [120]
+  # Held-out runs (chips 10-29) of the two budget-matched picks made on the pools above.
+  extrah-growth-fast-narrow:
+    extends: joint2h-growth-fast-narrow
+    axes:
+      periods_min:
+      - [960]
+      budget: [1.0]
+      cooldown_min: [60]
+      full_bar: [null]
+      vor_horizon_min: [240]
+      level_busy: [true]
+      accept_check: ['on']
+    variants:
+    - {budget: 1.0, periods_min: [960], full_bar: null, cooldown_min: 60, vor_horizon_min: 240,
+       level_busy: true, accept_check: 'on', arms: [H-rise-thr]}
+    arms: [H-rise-thr]
+    heal_thresholds:
+      H-rise-thr: [1.0]
+  extrah2-ours-growth-fast-narrow:
+    extends: joint2h-growth-fast-narrow
+    axes:
+      periods_min:
+      - [720]
+      budget: [1.0]
+      full_bar: [16.0]
+      full_gap_min: [1440]
+      cooldown_min: [240]
+      vor_horizon_min: [60]
+      level_busy: [false]
+      accept_check: ['off']
+    variants:
+    - {budget: 1.0, periods_min: [720], full_bar: 16.0, cooldown_min: 240, vor_horizon_min: 60,
+       level_busy: false, accept_check: 'off', arms: [S-vor1-2L]}
+    arms: [S-vor1-2L]

@@ -26,7 +26,12 @@ ENVIRONMENTS = {"ibm": "ibm", "ibm_x3": "ibm3x", "excursion_high": "excursion-hi
                 "growth_fast_narrow": "growth-fast-narrow"}
 HELD_OUT_CHIPS = frozenset(range(10, 30))
 TUNING_CHIPS = frozenset(range(900, 910))
-HELD_OUT_FAMILIES = ("joint2h", "fullonlyh", "sotaf3", "randb")  # most specific first
+HELD_OUT_FAMILIES = ("joint2h", "fullonlyh", "sotaf3", "randb", "extrah", "extrah2-ours")
+# Extra tuning grids, pooled with the joint2 grid of their environment (same chips and seeds). A
+# pick made on the pool that the joint2h grid lacks is reported from an extra held-out family.
+EXTRA_TUNING = {"growth_fast_narrow": ("extra-ours", "extra-snake", "extra2h60-ours",
+                                       "extra2h120-ours")}
+EXTRA_HELD_OUT = ("extrah", "extrah2-ours")
 KEY_COLUMNS = ("condition", "cell", "budget", "setting", "tuning", "init")
 ONCE_A_DAY = 720.0  # the timer period whose tuning error caps the lowest-downtime goal
 EXCLUDED_TIMER_PERIODS = frozenset({1440.0})
@@ -37,7 +42,8 @@ WITH_BUDGET = ("ours", "ours_selective_only", "snake_threshold", "snake_rise")
 INSITU = {"R-reloc": "reloqate_style", "C-insitu": "caliqec_style"}
 ARM_APPROACH = {"0": "none", "F": "timer", "H-thr": "snake_threshold", "H-rise-thr": "snake_rise"}
 SEED = re.compile(r"-ss\d+")
-FULL_BAR = re.compile(r"-2Lif[0-9.]+-nv(?:-hor\d+)?-cd\d+$")  # ours with a whole-chip threshold
+# ours with a whole-chip threshold (and optionally `full_gap_min`, tag g<min>)
+FULL_BAR = re.compile(r"-2Lif[0-9.]+(?:g\d+)?-nv(?:-hor\d+)?-cd\d+$")
 PICK_HEADER = ["environment", "approach", "role", "cell", "tuning_grid", "tuning_cell",
                "held_out_grid", "status"]
 
@@ -152,23 +158,30 @@ class GridRuns:
 class Tuning:
     """Mean results of one tuning grid and the pick rule applied to them."""
 
-    def __init__(self, runs: GridRuns, family: str) -> None:
+    def __init__(self, runs: GridRuns, family: str, extra: tuple[GridRuns, ...] = ()) -> None:
         self.grid = runs.folder.name
         self.family = family
         self.stats = {k: Result.mean(list(c.values())) for k, c in runs.complete(TUNING_CHIPS).items()}
+        # The extra grids widen only the budget-matched goal's pool, at the low-latency end.
+        self.budget_stats = dict(self.stats)
+        for more in extra:  # the same key in two grids is the same run
+            self.budget_stats.update({k: Result.mean(list(c.values()))
+                                      for k, c in more.complete(TUNING_CHIPS).items()})
 
     def period_ler(self, period: float) -> float | None:
         refs = [k for k in self.stats if k[0] == "F" and float(k[3]) == period]
         return self.stats[refs[0]].ler if refs else None
 
-    def pool(self, name: str) -> dict[Key, Result]:
+    def pool(self, name: str, *, budget: bool = False) -> dict[Key, Result]:
         """The tuning results of one approach; ours splits into the cells with a whole-chip
-        threshold (`ours`) and those without (`ours_selective_only`)."""
+        threshold (`ours`) and those without (`ours_selective_only`). `budget`: with the extra
+        grids."""
+        stats = self.budget_stats if budget else self.stats
         if name in ("ours", "ours_selective_only"):
             full = name == "ours"
-            return {k: s for k, s in self.stats.items() if approach(k, self.family) == "ours"
+            return {k: s for k, s in stats.items() if approach(k, self.family) == "ours"
                     and bool(FULL_BAR.search(label(k))) == full}
-        return {k: s for k, s in self.stats.items()
+        return {k: s for k, s in stats.items()
                 if approach(k, self.family) == name
                 and not (k[0] == "F" and float(k[3]) in EXCLUDED_TIMER_PERIODS)}
 
@@ -207,12 +220,16 @@ class Campaign:
 
     def tuning(self, family: str, env: str) -> Tuning | None:
         runs = GridRuns(self.grids / f"{family}-{ENVIRONMENTS[env]}")
-        return Tuning(runs, family) if runs else None
+        extra = tuple(GridRuns(self.grids / f"{e}-{ENVIRONMENTS[env]}")
+                      for e in EXTRA_TUNING.get(env, ())) if family == "joint2" else ()
+        return Tuning(runs, family, extra) if runs else None
 
     def lookup(self, family: str, env: str, name: str | None) -> Held:
         if name is None:
             return Held(None, "no_tuned_pick")
         cell = self.held.get((family, env, name))
+        if cell is None and family == "joint2h":
+            cell = next((c for f in EXTRA_HELD_OUT if (c := self.held.get((f, env, name)))), None)
         return Held(cell, "ok" if cell else "missing_held_out")
 
     def random_qubits(self, env: str, name: str | None) -> Held:
@@ -247,6 +264,8 @@ class Campaign:
             raise ValueError(f"no tuning grid joint2-{suffix} under {self.grids}")
         ceiling = tuning.period_ler(ONCE_A_DAY)
         chosen = {n: tuning.picks(tuning.pool(n), ceiling) for n in TUNED}
+        for n in WITH_BUDGET:
+            chosen[n]["budget"] = tuning.picks(tuning.pool(n, budget=True), ceiling)["budget"]
         for name in TUNED:
             for role in GOALS if name in WITH_BUDGET else GOALS[:3]:
                 name_of = label(k) if (k := chosen[name][role]) else None

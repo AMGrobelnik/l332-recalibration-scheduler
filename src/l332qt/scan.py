@@ -156,7 +156,7 @@ def sota_cell(cfg: dict, cell: str) -> str:
 
 def cell_name(cfg: dict) -> str:
     """A configuration's cell named by its settings. LogiCAL's: `-2L` then `i` (idle repairs),
-    `b` (busy isolation) and `f<bar>` (the whole-chip bar), then `-ss<seed>` (random qubits),
+    `b` (busy isolation), `f<bar>` (the whole-chip bar) and `g<min>` (`full_gap_min`), then `-ss<seed>` (random qubits),
     `-nv` (no verification) and `-cd<min>` (cooldown). Any configuration whose horizon is not the
     default adds `-hor<min>` (before LogiCAL's cooldown)."""
     st = {**SM.TWO_LEVEL_DEFAULTS, **cfg["stream"]}
@@ -165,6 +165,8 @@ def cell_name(cfg: dict) -> str:
         tag = ("i" if st["level_idle"] else "") + ("b" if st["level_busy"] else "")
         if st["full_bar"] is not None:
             tag += f"f{float(st['full_bar']):g}"
+        if st["full_gap_min"] is not None:
+            tag += f"g{float(st['full_gap_min']):g}"
         name += f"-2L{tag}"
         if st.get("select_seed") is not None:
             name += f"-ss{int(st['select_seed'])}"
